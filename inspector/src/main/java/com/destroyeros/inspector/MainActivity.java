@@ -214,7 +214,14 @@ public final class MainActivity extends Activity {
             try {
                 x.put("name", c.name);
                 x.put("exported", c.exported);
-                x.put("permission", c.permission == null ? "" : c.permission);
+                String permission = c instanceof ActivityInfo ? ((ActivityInfo)c).permission : c instanceof ServiceInfo ? ((ServiceInfo)c).permission : null;
+                x.put("permission", permission == null ? "" : permission);
+                if (c instanceof ProviderInfo) {
+                    ProviderInfo provider = (ProviderInfo)c;
+                    x.put("authority", provider.authority);
+                    x.put("readPermission", provider.readPermission);
+                    x.put("writePermission", provider.writePermission);
+                }
             } catch (JSONException ignored) {}
             a.put(x);
         }
