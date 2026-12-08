@@ -19,6 +19,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_ZIP = 42;
     private TextView status;
     private byte[] zipBytes;
+    private File reportFile;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -27,7 +28,7 @@ public final class MainActivity extends Activity {
         root.setPadding(28,28,28,28);
         root.setBackgroundColor(Color.rgb(16,22,30));
         TextView head = new TextView(this);
-        head.setText("DESTROYER INSPECTOR 2.0");
+        head.setText("DESTROYER INSPECTOR 2.1");
         head.setTextColor(Color.rgb(220,185,115));
         head.setTextSize(24);
         root.addView(head);
@@ -43,6 +44,19 @@ public final class MainActivity extends Activity {
         status.setTextColor(Color.WHITE);
         status.setPadding(0,18,0,0);
         root.addView(status);
+        Button export = new Button(this);
+        export.setText("ЭКСПОРТ ZIP");
+        export.setEnabled(false);
+        root.addView(export);
+        export.setOnClickListener(v -> {
+            try {
+                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                save.addCategory(Intent.CATEGORY_OPENABLE);
+                save.setType("application/zip");
+                save.putExtra(Intent.EXTRA_TITLE, "Destroyer_Inspector_2_1.zip");
+                startActivityForResult(save, EXPORT_ZIP);
+            } catch (Exception ex) { status.setText("Экспорт недоступен: " + ex + "\nЛокальный файл: " + reportFile); }
+        });
         setContentView(root);
         scan.setOnClickListener(v -> {
             scan.setEnabled(false);
@@ -50,15 +64,14 @@ public final class MainActivity extends Activity {
             new Thread(() -> {
                 try {
                     byte[] result = buildZip();
+                    File local = new File(getExternalFilesDir(null) != null ? getExternalFilesDir(null) : getFilesDir(), "Destroyer_Inspector_2_1.zip");
+                    try (FileOutputStream out = new FileOutputStream(local)) { out.write(result); }
                     runOnUiThread(() -> {
                         zipBytes = result;
-                        status.setText("Готово: " + result.length + " байт. Выбери место сохранения ZIP.");
+                        reportFile = local;
+                        status.setText("Готово: " + result.length + " байт. ZIP сохранён: " + local.getAbsolutePath());
                         scan.setEnabled(true);
-                        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                        save.addCategory(Intent.CATEGORY_OPENABLE);
-                        save.setType("application/zip");
-                        save.putExtra(Intent.EXTRA_TITLE, "Destroyer_Inspector_2_0.zip");
-                        startActivityForResult(save, EXPORT_ZIP);
+                        export.setEnabled(true);
                     });
                 } catch (Throwable ex) {
                     runOnUiThread(() -> {
@@ -187,7 +200,7 @@ public final class MainActivity extends Activity {
         }
 
         JSONObject report = new JSONObject();
-        report.put("app","Destroyer Inspector 2.0");
+        report.put("app","Destroyer Inspector 2.1");
         report.put("policy","No automotive method invocation. Introspection only.");
         report.put("device",device);
         report.put("applications",applications);
@@ -197,7 +210,7 @@ public final class MainActivity extends Activity {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(buffer)) {
             addEntry(zip,"diagnostic_report.json",report.toString(2));
-            addEntry(zip,"README.txt","Destroyer Inspector 2.0. Read-only local inspection.\nNo network access, root, or vehicle commands.\nReview report before sharing because device fingerprint and package metadata can identify your unit.\nAn absent package or class can mean visibility restrictions, not necessarily that it is missing.\n");
+            addEntry(zip,"README.txt","Destroyer Inspector 2.1. Read-only local inspection.\nNo network access, root, or vehicle commands.\nReview report before sharing because device fingerprint and package metadata can identify your unit.\nAn absent package or class can mean visibility restrictions, not necessarily that it is missing.\n");
         }
         return buffer.toByteArray();
     }
